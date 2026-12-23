@@ -18,7 +18,9 @@ test "Parser" {
     try testing.expectEqualSlices(ts.Range, &.{.{}}, parser.getIncludedRanges());
     try testing.expectError(error.IncludedRangesError, parser.setIncludedRanges(&.{ .{ .start_byte = 1 }, .{} }));
 
-    // TODO: more tests
+    try parser.setLanguage(null);
+    try testing.expectEqual(null, parser.getLanguage());
+    try testing.expectEqual(null, parser.parseString("int main() {}", null));
 }
 
 test "Parser.parse with Input callback" {
@@ -144,12 +146,63 @@ test "Parser.parseWithOptions progress callback" {
     try testing.expectEqualStrings("translation_unit", tree.rootNode().kind());
 }
 
+test "Parser.setIncludedRanges" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    try parser.setLanguage(language);
+
+    const source = "prefix int x = 1; suffix";
+    const included: [1]ts.Range = .{.{
+        .start_byte = 7,
+        .end_byte = 17,
+        .start_point = .{ .row = 0, .column = 7 },
+        .end_point = .{ .row = 0, .column = 17 },
+    }};
+    try parser.setIncludedRanges(&included);
+    try testing.expectEqualSlices(ts.Range, &included, parser.getIncludedRanges());
+
+    const tree = parser.parseString(source, null).?;
+    defer tree.destroy();
+    try testing.expect(!tree.rootNode().hasError());
+    try testing.expectEqual(7, tree.rootNode().startByte());
+    try testing.expectEqual(17, tree.rootNode().endByte());
+
+    try parser.setIncludedRanges(null);
+    try testing.expectEqualSlices(ts.Range, &.{.{}}, parser.getIncludedRanges());
+}
+
+test "Parser.parseStringEncoding UTF-16" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    try parser.setLanguage(language);
+
+    const utf16le = std.unicode.utf8ToUtf16LeStringLiteral("int main() {}");
+    const tree =
+        parser.parseStringEncoding(std.mem.sliceAsBytes(utf16le), null, .utf16le).?;
+    defer tree.destroy();
+
+    try testing.expect(!tree.rootNode().hasError());
+    try testing.expectEqualStrings("translation_unit", tree.rootNode().kind());
+    try testing.expectEqual(utf16le.len * 2, tree.rootNode().endByte());
+}
+
 test "Parser.format" {
     const language = Language.fromRaw(c.language());
     defer language.destroy();
 
     const parser = ts.Parser.create();
     defer parser.destroy();
+
+    const no_parser_str = try std.fmt.allocPrint(testing.allocator, "{f}", .{parser});
+    defer testing.allocator.free(no_parser_str);
+    try testing.expectEqualStrings("Parser(language=null)", no_parser_str);
+
     try parser.setLanguage(language);
 
     const parser_str = try std.fmt.allocPrint(testing.allocator, "{f}", .{parser});
