@@ -67,7 +67,7 @@ test "Parser" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     try testing.expectEqual(language, parser.getLanguage());
     try testing.expectEqual(null, parser.getLogger().log);
@@ -84,7 +84,7 @@ test "Tree" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseString("int main() {}", null).?;
     defer tree.destroy();
@@ -133,7 +133,7 @@ test "TreeCursor" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseStringEncoding("int main() {}", null, .utf8).?;
     defer tree.destroy();
@@ -187,7 +187,7 @@ test "Node" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseStringEncoding("int main() {}", null, .utf8).?;
     defer tree.destroy();
@@ -273,7 +273,7 @@ test "Query" {
     defer language.destroy();
 
     var error_offset: u32 = 0;
-    try testing.expectError(error.InvalidNodeType, ts.Query.create(@ptrCast(language), "(foo) @foo", &error_offset));
+    try testing.expectError(error.InvalidNodeType, ts.Query.create(language, "(foo) @foo", &error_offset));
     try testing.expectEqual(1, error_offset);
 
     const source =
@@ -282,7 +282,7 @@ test "Query" {
         \\((identifier) @main
         \\ (#eq? @main "main"))
     ;
-    var query = try ts.Query.create(@ptrCast(language), source, &error_offset);
+    var query = try ts.Query.create(language, source, &error_offset);
     defer query.destroy();
 
     try testing.expectEqual(3, query.patternCount());
@@ -364,12 +364,12 @@ test "QueryCursor" {
         \\ (#eq? @main "main"))
     ;
     var error_offset: u32 = 0;
-    var query = try ts.Query.create(@ptrCast(language), source, &error_offset);
+    var query = try ts.Query.create(language, source, &error_offset);
     defer query.destroy();
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseStringEncoding("int main() {}", null, .utf8).?;
     defer tree.destroy();
@@ -448,7 +448,7 @@ test "Node.children" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseString("int main() { return 0; }", null).?;
     defer tree.destroy();
@@ -518,16 +518,12 @@ test "QueryCursor limits and ranges" {
     defer language.destroy();
 
     var error_offset: u32 = 0;
-    const query = try ts.Query.create(
-        @ptrCast(language),
-        "(identifier) @id",
-        &error_offset,
-    );
+    const query = try ts.Query.create(language, "(identifier) @id", &error_offset);
     defer query.destroy();
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const tree = parser.parseString("int main() { return x; }", null).?;
     defer tree.destroy();
@@ -560,7 +556,7 @@ test "Parser.parse with Input callback" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     // A read callback that serves the whole source in one chunk.
     const Reader = struct {
@@ -593,7 +589,7 @@ test "Parser.setLogger" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     var calls: usize = 0;
     const L = struct {
@@ -620,7 +616,7 @@ test "Parser.parseWithOptions progress callback" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     // A large input so the progress callback is invoked mid-parse.
     const line = "int a;\n";
@@ -669,7 +665,7 @@ test "format" {
 
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     const parser_str = try std.fmt.allocPrint(testing.allocator, "{f}", .{parser});
     defer testing.allocator.free(parser_str);
@@ -681,7 +677,7 @@ test "Tree.printDotGraph" {
     defer language.destroy();
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
     const tree = parser.parseString("int main() {}", null).?;
     defer tree.destroy();
 
@@ -699,7 +695,7 @@ test "Parser.printDotGraphs" {
     defer language.destroy();
     const parser = ts.Parser.create();
     defer parser.destroy();
-    try parser.setLanguage(@ptrCast(language));
+    try parser.setLanguage(language);
 
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
