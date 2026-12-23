@@ -112,7 +112,7 @@ pub const Language = opaque {
     /// Check if the node type for the given numerical id is visible (as opposed to a hidden node type).
     pub fn nodeKindIsVisible(self: *const Language, symbol: u16) bool {
         const symbol_type = ts_language_symbol_type(self, symbol);
-        return @intFromEnum(symbol_type) <= @intFromEnum(SymbolType.anonymous);
+        return @backingInt(symbol_type) <= @backingInt(SymbolType.anonymous);
     }
 
     /// Check if the node for the given numerical ID is a supertype.
@@ -154,14 +154,17 @@ pub const Language = opaque {
     /// This returns `null` if `state` is invalid for this language.
     ///
     /// Iterating `LookaheadIterator` will yield valid symbols in the given
-    /// parse state. Newly created lookahead iterators will return the `ERROR`
-    /// symbol from `LookaheadIterator.current_symbol()`.
+    /// parse state. A newly created iterator is not positioned on a symbol
+    /// until `LookaheadIterator.next()` is called.
+    ///
+    /// The iterator retains the language, so the language may be deleted while
+    /// the iterator is still in use.
     ///
     /// Lookahead iterators can be useful to generate suggestions and improve
     /// syntax error diagnostics. To get symbols valid in an `ERROR` node, use the
     /// lookahead iterator on its first leaf node state. For `MISSING` nodes, a
-    /// lookahead iterator created on the previous non-extra leaf node may be
-    /// appropriate.
+    /// lookahead iterator created on the previous non-extra leaf node, or using
+    /// the node's parse state may be appropriate.
     pub fn lookaheadIterator(self: *const Language, state: u16) ?*LookaheadIterator {
         return ts_lookahead_iterator_new(self, state);
     }
