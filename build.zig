@@ -54,10 +54,6 @@ pub fn build(b: *std.Build) !void {
 
     const run_tests = b.addRunArtifact(b.addTest(.{
         .root_module = test_mod,
-        .test_runner = .{
-            .mode = .simple,
-            .path = b.path("test_runner.zig"),
-        },
     }));
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_tests.step);
