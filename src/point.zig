@@ -10,13 +10,10 @@ pub const Point = extern struct {
 
     /// Compare two points.
     pub fn cmp(self: *const Point, other: Point) std.math.Order {
-        const row_diff = self.row - other.row;
-        if (row_diff > 0) return .gt;
-        if (row_diff < 0) return .lt;
-
-        const col_diff = self.column - other.column;
-        if (col_diff == 0) return .eq;
-        return if (col_diff > 0) .gt else .lt;
+        return switch (std.math.order(self.row, other.row)) {
+            .eq => std.math.order(self.column, other.column),
+            else => |order| order,
+        };
     }
 
     /// Format the point as a string.
