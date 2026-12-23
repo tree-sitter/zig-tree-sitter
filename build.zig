@@ -10,6 +10,7 @@ pub fn build(b: *std.Build) !void {
     const options = b.addOptions();
     const enable_wasm = b.option(bool, "enable-wasm", "Enable Wasm support") orelse false;
     options.addOption(bool, "enable_wasm", enable_wasm);
+    const options_mod = options.createModule();
 
     const core = b.dependencyFromBuildZig(ts, .{
         .target = target,
@@ -27,7 +28,7 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize,
     });
     module.linkLibrary(core_lib);
-    module.addOptions("build", options);
+    module.addImport("build", options_mod);
 
     const lib = b.addLibrary(.{
         .name = "zig-tree-sitter",
@@ -45,12 +46,13 @@ pub fn build(b: *std.Build) !void {
     docs_step.dependOn(&install_docs.step);
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path("src/test.zig"),
+        .root_source_file = b.path("tests/root.zig"),
         .target = target,
         .optimize = optimize,
     });
+    test_mod.addImport("tree_sitter", module);
     test_mod.linkLibrary(lib);
-    test_mod.addOptions("build", options);
+    test_mod.addImport("build", options_mod);
 
     const run_tests = b.addRunArtifact(b.addTest(.{
         .root_module = test_mod,
