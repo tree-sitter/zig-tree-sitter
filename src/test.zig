@@ -39,21 +39,26 @@ test "LookaheadIterator" {
 
     try testing.expectEqual(language, lookahead.language());
     try testing.expectEqual(0xFFFF, lookahead.currentSymbol());
-    try testing.expectEqualStrings("ERROR", lookahead.currentSymbolName());
+    try testing.expectEqual(null, lookahead.currentSymbolName());
 
     try testing.expect(lookahead.next());
     try testing.expectEqual(160, lookahead.currentSymbol());
-    try testing.expectEqualStrings("comment", lookahead.currentSymbolName());
+    try testing.expectEqualStrings("comment", lookahead.currentSymbolName().?);
 
     try testing.expect(lookahead.next());
     try testing.expectEqual(0, lookahead.currentSymbol());
-    try testing.expectEqualStrings("end", lookahead.currentSymbolName());
+    try testing.expectEqualStrings("end", lookahead.currentSymbolName().?);
 
     try testing.expect(!lookahead.next());
+    try testing.expectEqual(null, lookahead.currentSymbolName());
+    try testing.expect(!lookahead.next()); // exhaustion is sticky
+
     try testing.expect(lookahead.resetState(state));
+    try testing.expectEqual(null, lookahead.currentSymbolName());
 
     try testing.expect(lookahead.next());
     try testing.expect(lookahead.reset(language, state));
+    try testing.expectEqual(null, lookahead.currentSymbolName());
 }
 
 test "Parser" {
@@ -574,7 +579,9 @@ test "Parser.parseWithOptions progress callback" {
     try parser.setLanguage(@ptrCast(language));
 
     // A large input so the progress callback is invoked mid-parse.
-    const source: []const u8 = "int a;\n" ** 5000;
+    const line = "int a;\n";
+    const buf: [5000][line.len]u8 = @splat(line.*);
+    const source: []const u8 = @ptrCast(&buf);
     const Ctx = struct {
         src: []const u8,
         fn read(payload: ?*anyopaque, byte_index: u32, _: ts.Point, bytes_read: *u32) callconv(.c) [*c]const u8 {
@@ -671,9 +678,9 @@ test "refAllDecls" {
     }) |T| testing.refAllDecls(T);
 
     inline for (comptime std.meta.declarations(ts.Parser)) |decl| {
-        if (comptime std.mem.eql(u8, decl.name, "setWasmStore") or
-            std.mem.eql(u8, decl.name, "takeWasmStore")) continue;
-        _ = &@field(ts.Parser, decl.name);
+        if (comptime std.mem.eql(u8, decl, "setWasmStore") or
+            std.mem.eql(u8, decl, "takeWasmStore")) continue;
+        _ = &@field(ts.Parser, decl);
     }
 
     if (comptime build.enable_wasm) {
