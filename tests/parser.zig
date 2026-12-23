@@ -95,6 +95,8 @@ test "Parser.parseWithOptions progress callback" {
     const source: []const u8 = @ptrCast(&buf);
     const Ctx = struct {
         src: []const u8,
+        calls: usize = 0,
+        last_offset: u32 = 0,
         fn read(payload: ?*anyopaque, byte_index: u32, _: ts.Point, bytes_read: *u32) callconv(.c) [*c]const u8 {
             const ctx: *@This() = @ptrCast(@alignCast(payload.?));
             if (byte_index >= ctx.src.len) {
@@ -104,10 +106,18 @@ test "Parser.parseWithOptions progress callback" {
             bytes_read.* = @intCast(ctx.src.len - byte_index);
             return ctx.src.ptr + byte_index;
         }
-        fn cancel(_: ts.Parser.State) callconv(.c) bool {
+        fn cancel(state: *const ts.Parser.State) callconv(.c) bool {
+            const ctx: *@This() =
+                @ptrCast(@alignCast(state.payload.?));
+            ctx.calls += 1;
+            ctx.last_offset = state.current_byte_offset;
             return true;
         }
-        fn keep(_: ts.Parser.State) callconv(.c) bool {
+        fn keep(state: *const ts.Parser.State) callconv(.c) bool {
+            const ctx: *@This() =
+                @ptrCast(@alignCast(state.payload.?));
+            ctx.calls += 1;
+            ctx.last_offset = state.current_byte_offset;
             return false;
         }
     };
@@ -115,12 +125,22 @@ test "Parser.parseWithOptions progress callback" {
     const input: ts.Input = .{ .payload = @ptrCast(&ctx), .read = &Ctx.read, .encoding = .utf8 };
 
     // returning true from the progress callback cancels the parse
-    try testing.expect(parser.parseWithOptions(input, null, .{ .progress_callback = &Ctx.cancel }) == null);
+    try testing.expect(parser.parseWithOptions(input, null, .{
+        .payload = @ptrCast(&ctx),
+        .progress_callback = &Ctx.cancel,
+    }) == null);
+    try testing.expectEqual(1, ctx.calls);
+    try testing.expect(ctx.last_offset > 0);
 
     // returning false lets it finish
+    ctx.calls = 0;
     parser.reset();
-    const tree = parser.parseWithOptions(input, null, .{ .progress_callback = &Ctx.keep }).?;
+    const tree = parser.parseWithOptions(input, null, .{
+        .payload = @ptrCast(&ctx),
+        .progress_callback = &Ctx.keep,
+    }).?;
     defer tree.destroy();
+    try testing.expect(ctx.calls > 0);
     try testing.expectEqualStrings("translation_unit", tree.rootNode().kind());
 }
 

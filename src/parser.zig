@@ -291,7 +291,7 @@ pub const Parser = opaque {
     pub const Options = extern struct {
         payload: ?*anyopaque = null,
         /// A callback that receives the parse state during parsing.
-        progress_callback: *const fn (state: State) callconv(.c) bool,
+        progress_callback: *const fn (state: *const State) callconv(.c) bool,
     };
 };
 
