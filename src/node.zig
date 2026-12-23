@@ -105,6 +105,12 @@ pub const Node = extern struct {
     }
 
     /// Get the parse state after this node.
+    ///
+    /// For a missing node, this is the state from the recovery path that was
+    /// selected by the parser. It can be used with `Language.lookaheadIterator`
+    /// to inspect the symbols that are valid in that state. This does not
+    /// necessarily include every symbol that could be recovered by inserting a
+    /// missing node.
     pub fn nextParseState(self: Node) u16 {
         return ts_node_next_parse_state(self);
     }
