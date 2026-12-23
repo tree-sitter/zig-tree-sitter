@@ -94,6 +94,59 @@ test "Node" {
     try testing.expect(!node.hasError());
 }
 
+test "Node error, missing, extra, childForByte, and format" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    try parser.setLanguage(language);
+
+    // Extra node (comment) and firstChildForByte / firstNamedChildForByte + format
+    {
+        const tree = parser.parseString("/* comment */ int main() {}", null).?;
+        defer tree.destroy();
+
+        const root = tree.rootNode();
+        const comment = root.child(0).?;
+        try testing.expect(comment.isExtra());
+
+        const func = root.child(1).?;
+        try testing.expectEqualStrings("function_declarator", func.firstChildForByte(19).?.kind());
+        try testing.expectEqualStrings("compound_statement", func.firstNamedChildForByte(25).?.kind());
+
+        const formatted = try std.fmt.allocPrint(testing.allocator, "{f}", .{func});
+        defer testing.allocator.free(formatted);
+        try testing.expectStringStartsWith(formatted, "Node(id=0x");
+        try testing.expect(std.mem.indexOf(u8, formatted, "kind=function_definition") != null);
+    }
+
+    // Syntax error node
+    {
+        const tree = parser.parseString("int main( {}", null).?;
+        defer tree.destroy();
+        try testing.expect(tree.rootNode().hasError());
+    }
+
+    // Missing node and tree-sitter 0.27 parseState on missing nodes
+    {
+        const tree = parser.parseString("int x = 1", null).?;
+        defer tree.destroy();
+
+        const root = tree.rootNode();
+        try testing.expect(root.hasError());
+        const decl = root.child(0).?;
+        const missing = decl.child(decl.childCount() - 1).?;
+        try testing.expect(missing.isMissing());
+        try testing.expect(missing.parseState() != 0);
+
+        const lookahead =
+            language.lookaheadIterator(missing.parseState()).?;
+        defer lookahead.destroy();
+        try testing.expect(lookahead.next());
+    }
+}
+
 test "Node.children" {
     const language = Language.fromRaw(c.language());
     defer language.destroy();

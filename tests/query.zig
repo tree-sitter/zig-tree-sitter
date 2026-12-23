@@ -88,3 +88,57 @@ test "Query.dupe" {
     try testing.expectEqualStrings("compound_statement", m1.captures[0].node.kind());
     try testing.expectEqual(null, cursor.nextMatch());
 }
+
+test "Query.errors" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    var error_offset: u32 = 0;
+    try testing.expectError(
+        error.InvalidSyntax,
+        ts.Query.create(language, "(identifier", &error_offset),
+    );
+    try testing.expectError(
+        error.InvalidField,
+        ts.Query.create(language, "(function_definition bogus: (identifier))", &error_offset),
+    );
+    try testing.expectError(
+        error.InvalidCapture,
+        ts.Query.create(language, "((identifier) @a (#eq? @b \"x\"))", &error_offset),
+    );
+    try testing.expectError(
+        error.InvalidStructure,
+        ts.Query.create(language, "(identifier (identifier))", &error_offset),
+    );
+}
+
+test "Query.disableCapture and bounds checks" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    var error_offset: u32 = 0;
+    const query = try ts.Query.create(language, "(identifier) @id", &error_offset);
+    defer query.destroy();
+
+    // Out-of-bounds lookups return null safely.
+    try testing.expectEqual(null, query.captureNameForId(99));
+    try testing.expectEqual(null, query.captureQuantifierForId(99, 0));
+    try testing.expectEqual(null, query.captureQuantifierForId(0, 99));
+    try testing.expectEqual(null, query.stringValueForId(0));
+
+    query.disableCapture("id");
+
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    try parser.setLanguage(language);
+
+    const tree = parser.parseString("int main() {}", null).?;
+    defer tree.destroy();
+
+    const cursor = ts.QueryCursor.create();
+    defer cursor.destroy();
+    cursor.exec(query, tree.rootNode());
+
+    const match = cursor.nextMatch().?;
+    try testing.expectEqual(0, match.captures.len);
+}
