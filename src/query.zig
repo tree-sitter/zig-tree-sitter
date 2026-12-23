@@ -112,6 +112,7 @@ pub const Query = opaque {
     /// on the order that it appeared in the query's source.
     pub fn captureNameForId(self: *const Query, index: u32) ?[]const u8 {
         var length: u32 = 0;
+        if (index >= self.captureCount()) return null;
         const name = ts_query_capture_name_for_id(self, index, &length);
         return if (length > 0) name[0..length] else null;
     }
@@ -128,7 +129,7 @@ pub const Query = opaque {
     /// on the order that it appeared in the query's source.
     pub fn stringValueForId(self: *const Query, index: u32) ?[]const u8 {
         var length: u32 = 0;
-        if (self.stringCount() == 0) return null;
+        if (index >= self.stringCount()) return null;
         const name = ts_query_string_value_for_id(self, index, &length);
         return if (length > 0) name[0..length] else null;
     }
