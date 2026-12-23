@@ -54,6 +54,11 @@ pub fn build(b: *std.Build) !void {
 
     const run_tests = b.addRunArtifact(b.addTest(.{
         .root_module = test_mod,
+        // Wasmtime's static archive has >65535 ELF sections (extended section numbering),
+        // which Zig's self-hosted ELF linker does not support yet.
+        .use_lld = if (enable_wasm and target.result.ofmt == .elf) true else null,
+        // Setting `.use_lld = true` in turn requires llvm.
+        .use_llvm = if (enable_wasm and target.result.ofmt == .elf) true else null,
     }));
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_tests.step);
