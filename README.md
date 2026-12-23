@@ -3,9 +3,16 @@
 [![CI][ci]](https://github.com/tree-sitter/zig-tree-sitter/actions/workflows/ci.yml)
 [![docs][docs]](https://tree-sitter.github.io/zig-tree-sitter/)
 
-Zig bindings to the [tree-sitter] parsing library. Needs zig 0.16.
+Zig bindings to the [tree-sitter] parsing library. Needs zig 0.17.
 
 ## Usage
+
+Add `zig-tree-sitter` and a grammar (such as [`tree-sitter-c`](https://github.com/tree-sitter/tree-sitter-c)) to your `build.zig.zon`:
+
+```sh
+zig fetch --save=tree_sitter "git+https://github.com/tree-sitter/zig-tree-sitter"
+zig fetch --save=tree-sitter-c "git+https://github.com/tree-sitter/tree-sitter-c"
+```
 
 <details>
 <summary><code>build.zig</code></summary>
@@ -17,25 +24,28 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const exe = b.addExecutable(.{
-        .name = "zig-tree-sitter-usage",
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    b.installArtifact(exe);
-
     const tree_sitter = b.dependency("tree_sitter", .{
         .target = target,
         .optimize = optimize,
     });
-    exe.root_module.addImport("tree-sitter", tree_sitter.module("tree_sitter"));
-
-    const tree_sitter_zig = b.dependency("tree_sitter_zig", .{
+    const tree_sitter_c = b.dependency("tree-sitter-c", .{
         .target = target,
         .optimize = optimize,
     });
-    exe.root_module.linkLibrary(tree_sitter_zig.artifact("tree-sitter-zig"));
+
+    const exe = b.addExecutable(.{
+        .name = "zig-tree-sitter-usage",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "tree-sitter", .module = tree_sitter.module("tree_sitter") },
+                .{ .name = "tree-sitter-c", .module = tree_sitter_c.module("tree-sitter-c") },
+            },
+        }),
+    });
+    b.installArtifact(exe);
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
@@ -52,12 +62,11 @@ pub fn build(b: *std.Build) void {
 ```zig
 const std = @import("std");
 const ts = @import("tree-sitter");
-
-extern fn tree_sitter_zig() callconv(.c) *ts.Language;
+const c = @import("tree-sitter-c");
 
 pub fn main() !void {
-    // Create a parser for the zig language
-    const language = tree_sitter_zig();
+    // Create a parser for the C language
+    const language = ts.Language.fromRaw(c.language());
     defer language.destroy();
 
     const parser = ts.Parser.create();
@@ -65,16 +74,16 @@ pub fn main() !void {
     try parser.setLanguage(language);
 
     // Parse some source code and get the root node
-    const tree = parser.parseString("pub fn main() !void {}", null);
-    defer tree.?.destroy();
+    const tree = parser.parseString("int main() {}", null).?;
+    defer tree.destroy();
 
-    const node = tree.?.rootNode();
-    std.debug.assert(std.mem.eql(u8, node.kind(), "source_file"));
-    std.debug.assert(node.endPoint().cmp(.{ .row = 0, .column = 22 }) == .eq);
+    const node = tree.rootNode();
+    std.debug.assert(std.mem.eql(u8, node.kind(), "translation_unit"));
+    std.debug.assert(node.endPoint().cmp(.{ .row = 0, .column = 13 }) == .eq);
 
     // Create a query and execute it
     var error_offset: u32 = 0;
-    const query = try ts.Query.create(language, "name: (identifier) @name", &error_offset);
+    const query = try ts.Query.create(language, "(function_declarator declarator: (identifier) @name)", &error_offset);
     defer query.destroy();
 
     const cursor = ts.QueryCursor.create();
