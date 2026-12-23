@@ -309,6 +309,50 @@ test "Query" {
     try testing.expectEqualSlices(ts.Query.PredicateStep, &steps, query.predicatesForPattern(2));
 }
 
+test "Query.dupe" {
+    const language = Language.fromRaw(c.language());
+    defer language.destroy();
+
+    const source =
+        \\(identifier) @name
+        \\(compound_statement) @body
+    ;
+    var error_offset: u32 = 0;
+    const query = try ts.Query.create(language, source, &error_offset);
+    defer query.destroy();
+
+    const copy = query.dupe();
+    defer copy.destroy();
+    copy.disablePattern(1);
+
+    const parser = ts.Parser.create();
+    defer parser.destroy();
+    try parser.setLanguage(language);
+
+    const tree = parser.parseString("int main() { return 1; }", null).?;
+    defer tree.destroy();
+
+    const cursor = ts.QueryCursor.create();
+    defer cursor.destroy();
+
+    // The copy has pattern 1 disabled, so it only matches @name.
+    cursor.exec(copy, tree.rootNode());
+    const copy_match = cursor.nextMatch().?;
+    try testing.expectEqual(0, copy_match.pattern_index);
+    try testing.expectEqualStrings("identifier", copy_match.captures[0].node.kind());
+    try testing.expectEqual(null, cursor.nextMatch());
+
+    // The original is unaffected and still matches both @name and @body.
+    cursor.exec(query, tree.rootNode());
+    const m0 = cursor.nextMatch().?;
+    try testing.expectEqual(0, m0.pattern_index);
+    try testing.expectEqualStrings("identifier", m0.captures[0].node.kind());
+    const m1 = cursor.nextMatch().?;
+    try testing.expectEqual(1, m1.pattern_index);
+    try testing.expectEqualStrings("compound_statement", m1.captures[0].node.kind());
+    try testing.expectEqual(null, cursor.nextMatch());
+}
+
 test "QueryCursor" {
     const language = Language.fromRaw(c.language());
     defer language.destroy();

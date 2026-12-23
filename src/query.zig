@@ -51,6 +51,14 @@ pub const Query = opaque {
         ts_query_delete(self);
     }
 
+    /// Create a deep copy of this query.
+    ///
+    /// Queries can be shared across threads and cursors without copying. You
+    /// should only need this when you want an independent copy to mutate.
+    pub fn dupe(self: *const Query) *Query {
+        return ts_query_copy(self);
+    }
+
     /// Get the byte offset where the given pattern starts in the query's source.
     pub fn startByteForPattern(self: *const Query, pattern_index: u32) u32 {
         return ts_query_start_byte_for_pattern(self, pattern_index);
@@ -206,6 +214,7 @@ extern fn ts_query_new(
     error_type: *QueryError,
 ) ?*Query;
 extern fn ts_query_delete(self: *Query) void;
+extern fn ts_query_copy(self: *const Query) *Query;
 extern fn ts_query_pattern_count(self: *const Query) u32;
 extern fn ts_query_capture_count(self: *const Query) u32;
 extern fn ts_query_string_count(self: *const Query) u32;
